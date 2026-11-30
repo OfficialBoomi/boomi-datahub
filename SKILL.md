@@ -396,6 +396,8 @@ Three required: `<mdm:name>` (max 255 chars), `<mdm:sourceId>` (max 50 chars; `A
 
 Drop `<filter>` for "return all (up to limit)"; swap `EQUALS` for `CONTAINS` / `GREATER_THAN` / etc.; change `<filter op="AND">` to `OR` for disjunction. Set `includeSourceLinks="true"` on root for per-record source metadata.
 
+**An unrecognized `<filter>` child is silently ignored** — HTTP 200 with the unfiltered set, indistinguishable from a successful narrow query (e.g. quarantine's `<sourceId>`/`<sourceEntityId>`, a misspelled `<fieldvalue>`, or a nested `<filter>`). The script rejects such bodies before sending (`query`, `query-enddated`, `enddate-bulk`) and lists the valid children.
+
 Do NOT include `xmlns="..."` on `<RecordQueryRequest>` (HTTP 400 "unable to read message body"). For the first page, omit `offsetToken` entirely — `offsetToken="0"` returns HTTP 400 "unable to parse the provided offset token". Use the token from the previous response's `<offsetToken>` for subsequent pages.
 
 ```xml

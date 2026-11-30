@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.15
+
+- Reject unrecognized `<filter>` children in golden-record `query`, `query-enddated`, and `enddate-bulk`
+
+
 ## 0.2.14
 
 - Remove Claude Code permissions allowlist note from READMEs

@@ -24,7 +24,8 @@ Bodies are XML — the Repository API is XML-only on both sides.
   get-by-source  --universe <uid> --source <source-id> <entity-id> GET    /records/sources/<sourceId>/entities/<entityId>
 
 query hides end-dated records — use query-enddated. restore is keyed on the source
-entity (read it from meta), not the record id.
+entity (read it from meta), not the record id. query, query-enddated, and
+enddate-bulk refuse a body whose <filter> has an unrecognized child.
 EOF
 }
 [[ -z "${1:-}" ]] && { usage; exit 0; }
@@ -60,9 +61,43 @@ repo_url() {
   datahub_repo_url "$DATAHUB_REPO_URI" "universes/${uid}/$1"
 }
 
+# Children <filter> may carry.
+FILTER_CHILDREN="fieldValue createdDate updatedDate creatingSourceId queryString recordIds sourceLink tags unresolvedReference"
+
+# Usage: check_filter_children <xml-file>
+check_filter_children() {
+  local bad
+  bad=$(awk -v ok="$FILTER_CHILDREN" '
+    { doc = doc $0 " " }
+    END {
+      n = split(ok, a, " "); for (i = 1; i <= n; i++) allowed[a[i]] = 1
+      depth = 0; s = doc
+      while ((p = index(s, "<")) > 0) {
+        s = substr(s, p + 1)
+        if (substr(s, 1, 3) == "!--")      { e = index(s, "-->"); if (!e) break; s = substr(s, e + 3); continue }
+        if (substr(s, 1, 8) == "![CDATA[") { e = index(s, "]]>"); if (!e) break; s = substr(s, e + 3); continue }
+        e = index(s, ">"); if (!e) break
+        tag = substr(s, 1, e - 1); s = substr(s, e + 1)
+        c = substr(tag, 1, 1)
+        if (c == "?" || c == "!") continue
+        if (c == "/") { depth--; continue }
+        name = tag; sub(/[ \t\/].*/, "", name)
+        path[++depth] = name
+        if (depth > 1 && path[depth - 1] == "filter" && !(name in allowed)) print name
+        if (substr(tag, length(tag)) == "/") depth--
+      }
+    }' "$1")
+  if [[ -n "$bad" ]]; then
+    echo "ERROR: unrecognized <filter> child in $1 — not sent: ${bad//$'\n'/ }" >&2
+    echo "Allowed: $FILTER_CHILDREN" >&2
+    exit 1
+  fi
+}
+
 case "$sub" in
   query)
     [[ -z "${1:-}" || ! -f "$1" ]] && { echo "Need <query-xml>" >&2; exit 1; }
+    check_filter_children "$1"
     datahub_api --repo-auth -X POST -H "Content-Type: application/xml" --data-binary "@$1" "$(repo_url "records/query")"
     ;;
   get)
@@ -90,6 +125,7 @@ case "$sub" in
     ;;
   query-enddated)
     [[ -z "${1:-}" || ! -f "$1" ]] && { echo "Need <query-xml>" >&2; exit 1; }
+    check_filter_children "$1"
     datahub_api --repo-auth -X POST -H "Content-Type: application/xml" --data-binary "@$1" "$(repo_url "records/enddated")"
     ;;
   enddate)
@@ -99,6 +135,7 @@ case "$sub" in
     ;;
   enddate-bulk)
     [[ -z "${1:-}" || ! -f "$1" ]] && { echo "Need <request-xml>" >&2; exit 1; }
+    check_filter_children "$1"
     datahub_api --repo-auth -X POST -H "Content-Type: application/xml" --data-binary "@$1" "$(repo_url "records/enddate")"
     ;;
   restore)
