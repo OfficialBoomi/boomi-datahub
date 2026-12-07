@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.16
+
+- Update README support disclaimer
+
+
 ## 0.2.15
 
 - Reject unrecognized `<filter>` children in golden-record `query`, `query-enddated`, and `enddate-bulk`
